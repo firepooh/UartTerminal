@@ -161,7 +161,7 @@ public partial class ShellWindow : Window
             HeaderDot = dot,
             Title = () => { UpdateHeaderText(text, dot, doc); UpdatePanelTitle(doc); if (ReferenceEquals(ActiveDoc, doc)) RefreshChrome(); },
             Status = s => { if (ReferenceEquals(ActiveDoc, doc)) { StatusText.Text = s; SyncStatusLink(); } },
-            Metrics = s => { if (ReferenceEquals(ActiveDoc, doc)) MetricsText.Text = s; },
+            Metrics = _ => { if (ReferenceEquals(ActiveDoc, doc)) SyncMetrics(doc); },
             Mcp = () => { if (ReferenceEquals(ActiveDoc, doc)) RefreshMcpChrome(); },
         };
         doc.TitleChanged += hooks.Title;
@@ -621,7 +621,7 @@ public partial class ShellWindow : Window
         Title = doc is null ? AppTitle : $"{doc.Title} - {AppTitle}";
         StatusText.Text = doc?.StatusMessage ?? "";
         SyncStatusLink();
-        MetricsText.Text = doc?.MetricsMessage ?? "";
+        SyncMetrics(doc);
         ConnDot.Fill = doc is not null ? DotFor(doc) : DotIdle;
         SyncSplitChrome();
         MenuAutoReconnect.IsChecked = _state.AutoReconnect;
@@ -649,6 +649,48 @@ public partial class ShellWindow : Window
     }
 
     /// <summary>상태바의 로그 경로 클릭 → 탐색기에서 그 파일을 선택한 채 폴더를 연다.</summary>
+    /// <summary>상태바 오른쪽 지표. "포트  속도" 는 누를 수 있게 따로 그린다(연결돼 있을 때만).</summary>
+    private void SyncMetrics(UartDocumentView? doc)
+    {
+        string? label = doc?.ConnectionLabel;
+        BaudText.Text = label ?? "";
+        BaudText.Visibility = label is null ? Visibility.Collapsed : Visibility.Visible;
+        MetricsText.Text = doc?.MetricsMessage ?? "";
+    }
+
+    /// <summary>
+    /// 상태바의 "COM27  460800 8N1" 을 누르면 속도 목록을 위로 펼친다.
+    /// 고르면 그 탭이 같은 포트를 새 속도로 다시 연다.
+    /// 전에는 열린 포트의 속도를 바꾸려면 [재연결] 창을 거쳐야 했는데, 그 길을 몰라 막혔다.
+    /// </summary>
+    private void BaudText_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (ActiveDoc is not { IsConnected: true } doc) return;
+        e.Handled = true;
+
+        var menu = new ContextMenu { PlacementTarget = BaudText, Placement = PlacementMode.Top };
+        // 지금 속도가 표준 목록에 없으면(직접 입력한 값) 목록에 끼워 체크해 보인다.
+        foreach (int baud in Core.Serial.BaudRates.Common.Append(doc.Baud).Distinct().Order())
+        {
+            int pick = baud;
+            var item = new MenuItem { Header = pick.ToString(), IsChecked = pick == doc.Baud };
+            item.Click += (_, _) => doc.ChangeBaud(pick);
+            menu.Items.Add(item);
+        }
+        menu.Items.Add(new Separator());
+        var custom = new MenuItem { Header = Loc.S("Status.BaudCustom") };
+        custom.Click += (_, _) =>
+        {
+            string? text = TextPromptDialog.Ask(this, Loc.S("Status.BaudCustomTitle"),
+                                                Loc.S("Status.BaudCustomPrompt"), doc.Baud.ToString());
+            if (text is null) return;
+            if (Core.Serial.BaudRates.TryParse(text, out int value)) doc.ChangeBaud(value);
+            else StatusText.Text = Loc.F("Status.BaudInvalid", text);
+        };
+        menu.Items.Add(custom);
+        menu.IsOpen = true;
+    }
+
     private void StatusText_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         if (ActiveDoc?.StatusLinkPath is not { Length: > 0 } path) return;

@@ -432,6 +432,19 @@
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
 
+    <!-- 상태바에서 누를 수 있는 글자(통신 속도 등). 평소에는 다른 지표와 같아 보이고, 올리면 밑줄이 생긴다.
+         Background=Transparent 가 없으면 글자 사이 빈칸이 히트 테스트에서 빠져 클릭이 새어 나간다. -->
+    <Style x:Key="StatusLinkText" TargetType="TextBlock" BasedOn="{StaticResource StatusText}">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+                <Setter Property="TextDecorations" Value="Underline"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <Style x:Key="StatusDivider" TargetType="Rectangle">
         <Setter Property="Width" Value="1"/>
         <Setter Property="Height" Value="14"/>

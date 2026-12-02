@@ -2011,10 +2011,39 @@ public partial class UartDocumentView : UserControl
         string rst = _resetOnOpen ? "  ·  " + Loc.S("Doc.MetricsResetOnOpen") : "";
         // 연속 로깅 중 표시 — 로깅을 켜 둔 걸 잊고 파일이 무한히 커지지 않게 항상 보인다.
         string lg = _logger is not null ? "  ·  LOG" : "";
+        // 연결돼 있으면 "포트  속도" 는 ConnectionLabel 로 따로 내보낸다 — 상태바가 그 부분만 눌리게 그린다.
+        ConnectionLabel = IsConnected ? $"{_portName}  {_params.Summary()}" : null;
         MetricsMessage = IsConnected
-            ? $"{_portName}  {_params.Summary()}{rst}{lg}  ·  {_view?.Columns}×{_view?.Rows}{font}{group}{nl}  ·  UTF-8"
+            ? $"{rst}{lg}  ·  {_view?.Columns}×{_view?.Rows}{font}{group}{nl}  ·  UTF-8"
             : $"{Loc.S("Doc.MetricsNotConnected")}{rst}{lg}  ·  {_view?.Columns}×{_view?.Rows}{font}{group}{nl}";
         MetricsChanged?.Invoke(MetricsMessage);
+    }
+
+    /// <summary>상태바 앞쪽의 "COM27  460800 8N1". 연결돼 있을 때만 값이 있다(누르면 속도를 바꾼다).</summary>
+    public string? ConnectionLabel { get; private set; }
+
+    /// <summary>지금 통신 속도(bps).</summary>
+    public int Baud => _params.BaudRate;
+
+    /// <summary>
+    /// 통신 속도만 바꿔 같은 포트를 다시 연다(상태바의 속도를 눌러 고른 경우).
+    /// [재연결] 창을 거치지 않을 뿐 같은 경로다 — 닫고, 속도를 바꾸고, 다시 연다.
+    /// MCP 노출·명령 그룹은 그대로다. '열 때 보드 리셋' 이 켜진 탭이면 다시 열 때 리셋도 한 번 일어난다.
+    /// 연결이 끊겨 재연결을 기다리는 중이면 속도만 바꿔 두고, 다음 재연결이 새 속도로 연다.
+    /// </summary>
+    public void ChangeBaud(int baud)
+    {
+        if (_conn is null || baud == _params.BaudRate) return;
+        bool wasOpen = IsConnected;
+        _params = MakeParams(baud);
+        if (wasOpen)
+        {
+            CloseCurrentSession();
+            OpenSession();
+        }
+        SaveConnectionDefaults();
+        RefreshMetrics();
+        if (IsConnected) SetStatus(Loc.F("Doc.BaudChanged", _params.BaudRate, _portName));
     }
 
     private void VScroll_Scroll(object sender, ScrollEventArgs e) => _view?.SetTopLine((int)e.NewValue);

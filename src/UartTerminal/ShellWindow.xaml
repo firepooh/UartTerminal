@@ -214,6 +214,10 @@
                     <TextBlock x:Name="McpStatusText" Style="{StaticResource StatusText}" Text="{loc:Str Status.McpOff}"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <!-- "COM27  460800 8N1" — 누르면 속도 목록. 연결돼 있을 때만 보인다(나머지 지표는 MetricsText). -->
+                    <TextBlock x:Name="BaudText" Style="{StaticResource StatusLinkText}" Visibility="Collapsed"
+                               ToolTip="{loc:Str Status.BaudTip}"
+                               MouseLeftButtonUp="BaudText_MouseLeftButtonUp"/>
                     <TextBlock x:Name="MetricsText" Style="{StaticResource StatusText}" Text=""/>
                 </StackPanel>
             </Grid>
