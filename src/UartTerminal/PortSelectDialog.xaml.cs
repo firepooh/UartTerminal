@@ -21,6 +21,12 @@ public partial class PortSelectDialog : Window
 
     private readonly SessionStore? _sessions;
 
+    /// <summary>포트별 기억 속도(없으면 115200). null 이면 포트를 바꿔도 속도를 건드리지 않는다.</summary>
+    private readonly Func<string, int>? _baudForPort;
+
+    /// <summary>지금 속도 칸이 어느 포트 기준으로 채워졌는지. 같은 포트를 다시 고르면 속도를 건드리지 않는다.</summary>
+    private string? _baudPort;
+
     /// <summary>세션 선택으로 지정된 포트(감지 목록에 없을 수도 있다 — 그 경우 자동 재연결 대기로 이어진다).</summary>
     private string? _sessionPort;
 
@@ -68,10 +74,13 @@ public partial class PortSelectDialog : Window
 
     public PortSelectDialog(string? preselectPort = null, int preselectBaud = DefaultBaud,
                             SessionStore? sessions = null, bool preselectResetOnOpen = false,
-                            bool preselectMcpOnOpen = true)
+                            bool preselectMcpOnOpen = true, Func<string, int>? baudForPort = null)
     {
         InitializeComponent();
         _sessions = sessions;
+        // preselectBaud 는 호출자가 preselectPort 기준으로 고른 값이다 — 처음 선택에서 덮지 않는다.
+        _baudForPort = baudForPort;
+        _baudPort = preselectPort;
         ResetOnOpenCheck.IsChecked = preselectResetOnOpen;
         SelectedResetOnOpen = preselectResetOnOpen;
         McpOnOpenCheck.IsChecked = preselectMcpOnOpen;
@@ -100,6 +109,7 @@ public partial class PortSelectDialog : Window
         // 세션은 '폼을 채우는 바로가기'다. 포트가 감지 목록에 있으면 그 항목을 선택하고,
         // 없으면 세션의 포트명을 기억해 두었다가 연결 시 사용한다(자동 재연결 대기로 이어짐).
         _sessionPort = s.Port;
+        _baudPort = s.Port;   // 세션 속도가 칸을 채운다 — 같은 포트를 다시 골라도(새로고침 등) 덮지 않게
         _sessionCommandGroup = s.CommandGroup; // 접속 후 칩 바를 이 그룹으로 자동 전환
         _sessionNewlineRx = s.NewlineRx;       // 세션에 값이 있으면 접속 시 그 개행 규약으로 전환
         _sessionNewlineTx = s.NewlineTx;
@@ -155,9 +165,17 @@ public partial class PortSelectDialog : Window
     private void PortList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         // 사용자가 포트를 직접 고르면 세션 바로가기는 해제한다(폼이 실제 선택을 반영).
-        if (PortList.SelectedItem is not PortInfo) return;
+        if (PortList.SelectedItem is not PortInfo info) return;
         _sessionPort = null;
         SessionList.SelectedItem = null;
+
+        // 포트를 바꿔 고르면 그 포트가 기억하는 속도로 맞춘다(기억이 없으면 115200).
+        // 같은 포트면 손대지 않는다 — [새로고침]이 목록을 다시 채워도 사용자가 고친 속도가 남게.
+        if (_baudForPort is not null && !string.Equals(info.PortName, _baudPort, StringComparison.OrdinalIgnoreCase))
+        {
+            _baudPort = info.PortName;
+            SetBaud(_baudForPort(info.PortName));
+        }
     }
 
     private void BuildBaudChips(int preselect)

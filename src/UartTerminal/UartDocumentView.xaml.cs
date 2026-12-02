@@ -31,7 +31,8 @@ public partial class UartDocumentView : UserControl
     private SerialConnectionParams _params = SerialConnectionParams.Default;
 
     // '열 때 보드 리셋'·'개행 규약'도 속도와 같은 성격의 접속 속성(장치마다 다르다) → 탭이 소유하고
-    // 세션에 저장된다. _state 의 같은 이름 값들은 '마지막으로 쓴 값'(새 탭 기본값)일 뿐이다 — LastBaud 와 같은 역할.
+    // 세션에 저장된다. _state 의 같은 이름 값들은 '마지막으로 쓴 값'(새 탭 기본값)일 뿐이다.
+    // 속도만은 포트별로 기억한다(_state.PortBauds) — 보드마다 속도가 달라 전역 값 하나로는 어긋난다.
     private bool _resetOnOpen;
     private ReceiveNewline _nlRx = ReceiveNewline.CrLf;
     private TransmitNewline _nlTx = TransmitNewline.Cr;
@@ -111,7 +112,8 @@ public partial class UartDocumentView : UserControl
         _resetOnOpen = state.ResetOnOpen;
         _nlRx = state.NewlineRx;
         _nlTx = state.NewlineTx;
-        _params = MakeParams(state.LastBaud);
+        // 속도는 포트가 정해져야 고를 수 있다(포트별 기억). 열기 전까지는 기본값으로 둔다.
+        _params = MakeParams(Core.Serial.BaudRates.Default);
         _commands.Changed += OnCommandsChanged;
         SetCommandBarVisible(state.ShowCommandBar);
         PreviewKeyDown += OnPreviewKeyDown;
@@ -155,7 +157,7 @@ public partial class UartDocumentView : UserControl
     private void SaveConnectionDefaults()
     {
         _state.LastPort = _portName;
-        _state.LastBaud = _params.BaudRate;
+        _state.RememberBaud(_portName, _params.BaudRate);   // 포트별로 기억 — 다른 포트의 기본값이 되지 않게
         _state.ResetOnOpen = _resetOnOpen;
         _state.NewlineRx = _nlRx;
         _state.NewlineTx = _nlTx;
@@ -170,9 +172,12 @@ public partial class UartDocumentView : UserControl
         // 그러면 이미 포트를 열어 둔 탭에 저장해 둔 프로필을 적용할 방법이 앱 어디에도 없었다
         // (새 탭은 같은 포트를 두 번 열 수 없어 막힌다).
         // MCP 체크: 처음 여는 탭은 기본(켜짐), 이미 쓰던 탭은 지금 상태를 그대로 보여 준다.
-        var dlg = new PortSelectDialog(preselect, _params.BaudRate, sessions: _sessions,
+        // 속도도 같다: 쓰던 탭은 지금 속도, 처음 여는 탭은 그 포트의 기억(없으면 115200).
+        int baud = _engine is null ? _state.BaudFor(preselect) : _params.BaudRate;
+        var dlg = new PortSelectDialog(preselect, baud, sessions: _sessions,
                                        preselectResetOnOpen: _resetOnOpen,
-                                       preselectMcpOnOpen: _engine is null || McpEnabled) { Owner = OwnerWindow };
+                                       preselectMcpOnOpen: _engine is null || McpEnabled,
+                                       baudForPort: _state.BaudFor) { Owner = OwnerWindow };
         if (dlg.ShowDialog() != true || dlg.SelectedPort is not { } port)
         {
             // 취소는 아무것도 바꾸지 않아야 한다. 특히 진행 중인 자동 재연결 대기를 죽이면

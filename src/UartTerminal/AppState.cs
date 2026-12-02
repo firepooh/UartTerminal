@@ -13,8 +13,49 @@ public sealed class AppState
 {
     public string? LastPort { get; set; }
 
-    /// <summary>마지막으로 선택한 통신 속도(bps). 포트 선택 다이얼로그의 기본값으로 쓰인다(README §2).</summary>
-    public int LastBaud { get; set; } = 115200;
+    /// <summary>
+    /// 포트별 마지막 통신 속도(bps). 키는 대문자 포트명(COM4).
+    /// 예전에는 앱 전체에 값 하나(LastBaud)만 기억해서, COM27 을 460800 으로 연 다음
+    /// COM4(115200)를 열면 460800 이 미리 선택돼 글자가 깨졌다.
+    /// 기억이 없는 포트는 다른 포트의 속도를 빌려 오지 않고 기본값(115200)으로 시작한다.
+    /// </summary>
+    public Dictionary<string, int> PortBauds { get; set; } = new();
+
+    /// <summary>
+    /// 예전 state.json 의 전역 마지막 속도. 읽기만 하고 다시 쓰지 않는다 —
+    /// 불러올 때 LastPort 의 기억으로 한 번 옮긴다(<see cref="Normalize"/>).
+    /// </summary>
+    [JsonPropertyName("LastBaud")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? LegacyLastBaud { get; set; }
+
+    /// <summary>이 포트가 기억하는 속도. 기억이 없거나 값이 이상하면 기본값(115200).</summary>
+    public int BaudFor(string? port) =>
+        port is { Length: > 0 } && PortBauds.TryGetValue(PortKey(port), out int b) && b > 0
+            ? b : Core.Serial.BaudRates.Default;
+
+    /// <summary>이 포트를 이 속도로 열었다고 기억한다.</summary>
+    public void RememberBaud(string? port, int baud)
+    {
+        if (port is { Length: > 0 } && baud > 0) PortBauds[PortKey(port)] = baud;
+    }
+
+    private static string PortKey(string port) => port.Trim().ToUpperInvariant();
+
+    /// <summary>
+    /// 불러온 직후 한 번 정리한다. 손으로 고친 파일의 키(com4)를 대문자로 맞추고 이상한 값을 버린다.
+    /// 예전 파일의 전역 LastBaud 는 그 값으로 실제로 연 LastPort 의 기억으로만 옮긴다.
+    /// </summary>
+    public void Normalize()
+    {
+        var clean = new Dictionary<string, int>();
+        foreach (var (port, baud) in PortBauds ?? new())
+            if (!string.IsNullOrWhiteSpace(port) && baud > 0) clean[PortKey(port)] = baud;
+        PortBauds = clean;
+
+        if (LegacyLastBaud is int legacy && PortBauds.Count == 0) RememberBaud(LastPort, legacy);
+        LegacyLastBaud = null;
+    }
 
     public double FontSize { get; set; } = 14.0;
 
@@ -133,7 +174,9 @@ public sealed class AppState
             if (File.Exists(FilePath))
             {
                 string json = File.ReadAllText(FilePath);
-                return JsonSerializer.Deserialize<AppState>(json) ?? new AppState();
+                var state = JsonSerializer.Deserialize<AppState>(json) ?? new AppState();
+                state.Normalize();
+                return state;
             }
         }
         catch (Exception ex)

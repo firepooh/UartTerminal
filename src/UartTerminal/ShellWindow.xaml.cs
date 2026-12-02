@@ -128,8 +128,10 @@ public partial class ShellWindow : Window
 
     private void NewTab()
     {
-        var dlg = new PortSelectDialog(_state.LastPort, _state.LastBaud, _sessions,
-                                       preselectResetOnOpen: _state.ResetOnOpen) { Owner = this };
+        // 속도는 포트별 기억(없으면 115200). 다른 포트를 고르면 창이 그 포트의 기억으로 바꾼다.
+        var dlg = new PortSelectDialog(_state.LastPort, _state.BaudFor(_state.LastPort), _sessions,
+                                       preselectResetOnOpen: _state.ResetOnOpen,
+                                       baudForPort: _state.BaudFor) { Owner = this };
         if (dlg.ShowDialog() != true || dlg.SelectedPort is not { } port)
             return;
 
