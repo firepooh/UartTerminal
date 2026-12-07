@@ -1,5 +1,8 @@
+using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
+using Microsoft.AspNetCore.Connections;
 using System.Text;
 using System.Text.Json;
 using System.Windows.Threading;
@@ -98,10 +101,82 @@ public class McpHttpServerTests : IDisposable
     [Fact]
     public void RegistrationCommand_HasNoMachineSpecificValues()
     {
-        var fixedPort = new McpHttpServer(_registry, 5300);
+        var fixedPort = new McpHttpServer(_registry, 17300);
 
-        Assert.Equal("claude mcp add --transport http uart http://127.0.0.1:5300/mcp",
+        Assert.Equal("claude mcp add --transport http uart http://127.0.0.1:17300/mcp",
                      fixedPort.RegistrationCommand);
+    }
+
+    /// <summary>
+    /// 기본 포트는 Windows 동적 포트 범위 <b>밖</b>이어야 한다. Hyper-V·WSL·Docker 가 그 범위 안에서
+    /// 구간을 예약하면 비어 있는 포트도 열리지 않는다(WSAEACCES).
+    ///
+    /// <para><b>회귀:</b> 예전 기본값 5300 은 "흔한 개발 포트와 안 겹친다" 는 이유로 골랐는데,
+    /// 동적 범위가 1024~15000 으로 내려간 PC 에서 5247~5346 이 예약돼 막혔다(2026-11-25).
+    /// 기본 범위(49152~65535)와 그 낮아진 범위를 둘 다 피한다.</para>
+    /// </summary>
+    [Fact]
+    public void DefaultPort_IsOutsideWindowsDynamicRanges()
+    {
+        int port = new AppState().McpHttpPort;
+
+        Assert.False(port is >= 49152 and <= 65535, $"{port} 는 Windows 기본 동적 범위(49152~65535) 안이다");
+        Assert.False(port is >= 1024 and <= 15000, $"{port} 는 낮아진 동적 범위(1024~15000, 실측) 안이다");
+    }
+
+    // ── 기동 실패 분류 ───────────────────────────────────────────────────────────
+    // 실제 예약 구간은 PC 마다 달라 소켓으로는 재현할 수 없다. 대신 Kestrel 이 던지는 모양 그대로
+    // 예외를 만들어 분류만 검사한다. 모양은 실사용 diag.log 에서 확인했다.
+
+    /// <summary>
+    /// 포트가 비어 있어도 OS 가 거부한 경우. Kestrel 은 이걸 <b>감싸지 않고</b> 던진다
+    /// (diag.log: <c>McpHttpServer.Start: SocketException: 액세스 권한에 의해 숨겨진 소켓…</c>).
+    /// 예전에는 이게 Failed 로 떨어져 상태 표시줄에 원인 없이 "HTTP 실패" 만 떴다.
+    /// </summary>
+    [Fact]
+    public void Classify_AccessDenied_IsPortBlocked()
+    {
+        var ex = new SocketException((int)SocketError.AccessDenied);
+
+        Assert.Equal(McpHttpState.PortBlocked, McpHttpServer.ClassifyStartFailure(ex));
+    }
+
+    /// <summary>감싸는 깊이가 바뀌어도(Kestrel 버전 차이) 같은 결론이어야 한다.</summary>
+    [Fact]
+    public void Classify_WrappedAccessDenied_IsStillPortBlocked()
+    {
+        var ex = new IOException("bind failed",
+                     new InvalidOperationException("inner", new SocketException((int)SocketError.AccessDenied)));
+
+        Assert.Equal(McpHttpState.PortBlocked, McpHttpServer.ClassifyStartFailure(ex));
+    }
+
+    /// <summary>Kestrel 이 주소 충돌을 감싸는 실제 모양 — 기존 동작을 지킨다.</summary>
+    [Fact]
+    public void Classify_KestrelAddressInUse_IsPortInUse()
+    {
+        var ex = new IOException("Failed to bind",
+                     new AddressInUseException("in use", new SocketException((int)SocketError.AddressAlreadyInUse)));
+
+        Assert.Equal(McpHttpState.PortInUse, McpHttpServer.ClassifyStartFailure(ex));
+    }
+
+    [Fact]
+    public void Classify_BareAddressAlreadyInUse_IsPortInUse()
+    {
+        var ex = new SocketException((int)SocketError.AddressAlreadyInUse);
+
+        Assert.Equal(McpHttpState.PortInUse, McpHttpServer.ClassifyStartFailure(ex));
+    }
+
+    /// <summary>모르는 실패를 아는 것으로 오분류하면 틀린 조치를 안내하게 된다.</summary>
+    [Fact]
+    public void Classify_UnrelatedFailure_IsFailed()
+    {
+        Assert.Equal(McpHttpState.Failed,
+                     McpHttpServer.ClassifyStartFailure(new InvalidOperationException("Kestrel bound no address.")));
+        Assert.Equal(McpHttpState.Failed,
+                     McpHttpServer.ClassifyStartFailure(new SocketException((int)SocketError.NetworkDown)));
     }
 
     /// <summary>

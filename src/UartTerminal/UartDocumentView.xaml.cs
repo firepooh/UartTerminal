@@ -1907,8 +1907,7 @@ public partial class UartDocumentView : UserControl
         if (_bridge is null) return;
         _bridge.Enabled = on;
         if (on) ExposeToHttp(); else HideFromHttp();
-        if (on && Mcp.McpHost.Server is { State: Mcp.McpHttpState.PortInUse } http)
-            SetStatus(Loc.F("Doc.McpHttpPortInUse", http.Port));
+        if (on && Mcp.McpHost.HttpTroubleText() is { } trouble) SetStatus(trouble);
         DiagLog.Info($"MCP {(on ? "활성화" : "비활성화")}: {_portName}");
         RaiseMcpState();
     }
@@ -1944,7 +1943,8 @@ public partial class UartDocumentView : UserControl
     {
         if (McpEnabled) return;
         McpSetEnabled(true);
-        if (McpEnabled) SetStatus(Loc.F("Doc.McpOnAtOpen", _portName));
+        // 엔드포인트가 못 떴으면 McpSetEnabled 가 이미 그 원인을 띄웠다 — "켰다" 로 덮으면 원인이 사라진다.
+        if (McpEnabled && Mcp.McpHost.HttpTroubleText() is null) SetStatus(Loc.F("Doc.McpOnAtOpen", _portName));
     }
 
     public void McpSetReadOnly(bool ro)
@@ -1963,9 +1963,7 @@ public partial class UartDocumentView : UserControl
     {
         if (Mcp.McpHost.Server is not { } http) return;
         TrySetClipboard(http.RegistrationCommand);
-        SetStatus(http.State == Mcp.McpHttpState.PortInUse
-            ? Loc.F("Doc.McpHttpPortInUse", http.Port)
-            : Loc.S("Doc.McpHttpCopied"));
+        SetStatus(Mcp.McpHost.HttpTroubleText() ?? Loc.S("Doc.McpHttpCopied"));
     }
 
     // ── 정리 ─────────────────────────────────────────────────────────────────────

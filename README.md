@@ -430,8 +430,8 @@ CR 덮어쓰기가 모두 반영된 뒤라 파일이 화면과 일치한다. 대
 ### Phase B — MCP 서버 (기능 3)
 
 - **SDK**: 공식 C# SDK — [`ModelContextProtocol.Core`](https://www.nuget.org/packages/ModelContextProtocol.Core) + [`ModelContextProtocol.AspNetCore`](https://www.nuget.org/packages/ModelContextProtocol.AspNetCore)(HTTP 트랜스포트, 루프백 Kestrel)
-- **전송(§6 Q4)**: 앱당 하나인 HTTP(Streamable) 엔드포인트 — `127.0.0.1:5300/mcp` 고정 바인딩.
-  `claude mcp add --transport http uart http://127.0.0.1:5300/mcp` 로 등록하며 **경로도 COM 번호도 들어가지 않아** `.mcp.json` 에 커밋할 수 있다.
+- **전송(§6 Q4)**: 앱당 하나인 HTTP(Streamable) 엔드포인트 — `127.0.0.1:17300/mcp` 고정 바인딩.
+  `claude mcp add --transport http uart http://127.0.0.1:17300/mcp` 로 등록하며 **경로도 COM 번호도 들어가지 않아** `.mcp.json` 에 커밋할 수 있다.
   대상 포트는 도구의 마지막 선택 인자 `port` 로 고르고, 애매하면(2개 이상 + 생략) 거절한다.
   소켓은 **MCP 를 켠 포트가 하나 이상일 때만** 열린다 — 안 쓰는 동안에는 포트를 열지 않는다.
 - **여러 AI 가 동시에**: 엔드포인트가 하나이므로 여러 세션이 함께 붙어 같은 보드를 본다(세션마다 `Mcp-Session-Id` 가 따로 발급된다).
@@ -574,7 +574,7 @@ AI 전송 ┘
 | Q1 | 입력 방식 | **즉시 전송(type-through)** — 키를 누르는 즉시 해당 바이트 송신 |
 | Q2 | esp_console REPL 지원 | **지원** — ESC[K(줄 지우기) / CR / 커서 위치 질의응답(ESC[6n→ESC[row;colR) 3개를 예외적으로 처리해 linenoise 라인 편집·명령 히스토리(↑↓) 동작 |
 | Q3 | 마지막 포트/창 크기 기억 | **둔다** — `%APPDATA%\UartTerminal\state.json` (설정 다이얼로그와는 별개의 최소 상태 파일) |
-| Q4 | MCP 전송 방식 | **HTTP(Streamable) 엔드포인트 앱당 하나** — `127.0.0.1:5300/mcp`. 등록 URL 이 PC 와 무관해 `.mcp.json` 에 커밋 가능. 처음에는 Named Pipe + stdio 릴레이 exe 였다([mcp-http-transport.md](docs/mcp-http-transport.md)) |
+| Q4 | MCP 전송 방식 | **HTTP(Streamable) 엔드포인트 앱당 하나** — `127.0.0.1:17300/mcp`. 등록 URL 이 PC 와 무관해 `.mcp.json` 에 커밋 가능. 처음에는 Named Pipe + stdio 릴레이 exe 였다([mcp-http-transport.md](docs/mcp-http-transport.md)) |
 | Q5 | 런타임 | **.NET 10 LTS**, self-contained single-file(win-x64) 배포 |
 
 ## 7. 주요 리스크
@@ -586,7 +586,7 @@ AI 전송 ┘
 | R3 | 그리드 버퍼로 시작하면 reflow 후장착 불가(전면 재작성) | §4.1 논리 라인 모델을 처음부터 채택 |
 | R4 | 고속 수신(921600bps~) 시 UI 스레드 포화 | §4.2 배칭 파이프라인, 문자 단위 갱신 금지 |
 | R5 | Phase A에 tee/단일 TX 큐/메타 라인 타입이 없으면 Phase B(MCP)에서 파이프라인 재작성 | §4.2 구조를 Phase A에 선반영 |
-| R6 | MCP 동적 포트 HTTP ↔ `.mcp.json` 정적 등록 불일치 | **고정 포트**(기본 5300, `state.json` 으로 변경)로 회피. 처음에는 Named Pipe + 릴레이 exe 로 피했다 |
+| R6 | MCP 동적 포트 HTTP ↔ `.mcp.json` 정적 등록 불일치 | **고정 포트**(기본 17300, `state.json` 으로 변경)로 회피. 기본값은 Windows 동적 포트 범위 밖이어야 한다 — 범위 안이면 Hyper-V 등의 예약에 걸려 막힌다(v1.16 까지의 5300 이 그랬다). 처음에는 Named Pipe + 릴레이 exe 로 피했다 |
 
 ## 8. 비목표 (Non-goals)
 

@@ -738,12 +738,15 @@ public partial class ShellWindow : Window
         {
             McpStatusText.Text = Loc.S("Status.McpOff");
             McpStatusText.Foreground = Theme.Brush("TextFaint");
+            McpStatusText.ToolTip = null;
         }
         else
         {
             McpStatusText.Text = Loc.F(doc.McpReadOnly ? "Status.McpOnReadOnly" : "Status.McpOn", doc.PortName)
                                  + HttpSuffix();
             McpStatusText.Foreground = Theme.Brush(doc.McpReadOnly ? "Amber" : "Green");
+            // "HTTP 막힘" 같은 짧은 꼬리표만으로는 무엇을 할지 모른다 — 마우스를 올리면 원인과 조치가 보인다.
+            McpStatusText.ToolTip = Mcp.McpHost.HttpTroubleText();
         }
     }
 
@@ -755,6 +758,7 @@ public partial class ShellWindow : Window
     {
         { State: Mcp.McpHttpState.Running } h => Loc.F("Status.McpHttpOn", h.Port),
         { State: Mcp.McpHttpState.PortInUse } h => Loc.F("Status.McpHttpInUse", h.Port),
+        { State: Mcp.McpHttpState.PortBlocked } h => Loc.F("Status.McpHttpBlocked", h.Port),
         { State: Mcp.McpHttpState.Failed } => Loc.S("Status.McpHttpFailed"),
         _ => "",
     };

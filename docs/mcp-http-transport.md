@@ -68,11 +68,11 @@ claude mcp add uart-com4 -- "C:\work\Tools\UartTerminal\src\UartTerminal.McpRela
 ## 2. 전환 후
 
 ```
-Claude ──HTTP──> UartTerminal.exe (127.0.0.1:5300) ──> COM4 / COM7 / COM9 …
+Claude ──HTTP──> UartTerminal.exe (127.0.0.1:17300) ──> COM4 / COM7 / COM9 …
 ```
 
 ```bash
-claude mcp add --transport http uart http://127.0.0.1:5300
+claude mcp add --transport http uart http://127.0.0.1:17300/mcp
 ```
 
 - **PC가 바뀌어도 같은 명령**
@@ -93,7 +93,7 @@ claude mcp add --transport http uart http://127.0.0.1:5300
 [지금]  UartDocumentView (COM4)  → McpPipeServer(bridge_COM4, "COM4")
         UartDocumentView (COM7)  → McpPipeServer(bridge_COM7, "COM7")
 
-[전환]  App                      → McpHttpServer(포트 5300)
+[전환]  App                      → McpHttpServer(포트 17300)
                                      └ 열린 브리지 목록을 참조
         UartDocumentView (COM4)  → 브리지를 레지스트리에 등록/해제
         UartDocumentView (COM7)  → 〃
@@ -228,7 +228,7 @@ framework-dependent 쪽은 크기는 그대로지만 **ASP.NET Core 런타임을
 | `Mcp/McpPipeServer.cs` | 1단계에서는 한 줄만 고쳤고, 3단계에서 삭제 |
 | `UartDocumentView.xaml.cs` | MCP 를 켜고/끄고/포트가 바뀌고/탭이 닫힐 때 레지스트리 등록·해제 |
 | `App.xaml.cs` | `McpHost.Init` / `OnExit` 에서 `Shutdown` |
-| `AppState.cs` | `McpHttpPort` (기본 5300) |
+| `AppState.cs` | `McpHttpPort` (기본 17300, v1.16 까지 5300) |
 | `ShellWindow.xaml(.cs)` | 상태 표시줄에 HTTP 상태, [MCP] 메뉴에 "HTTP 등록 명령 복사" |
 
 `UartBridge.cs`(543줄)는 **한 줄도 고치지 않았다.** 읽기 전용·활성 게이트가 브리지 안에 있어서
@@ -248,7 +248,7 @@ framework-dependent 쪽은 크기는 그대로지만 **ASP.NET Core 런타임을
 
 | 항목 | **정한 값** | 근거 |
 |---|---|---|
-| **기본 포트 번호** | **5300**, `state.json` 에서 변경 가능 | 흔한 개발 포트(3000·5000·5173·8080)와 안 겹친다. `AppState.McpHttpPort` 추가 — 앱 전역 설정이 이미 한 곳(`%APPDATA%\UartTerminal\state.json`)에 모여 있어 자리가 있다 |
+| **기본 포트 번호** | **17300**, `state.json` 에서 변경 가능 (처음엔 5300) | Windows **동적 포트 범위 밖**이어야 한다 — Hyper-V·WSL·Docker 는 부팅 때 동적 범위 안에서 구간을 예약하고, 예약된 포트는 비어 있어도 열리지 않는다(WSAEACCES). 처음 고른 5300 은 "흔한 개발 포트(3000·5000·5173·8080)와 안 겹친다" 만 봤다가, 동적 범위가 1024~15000 으로 내려간 PC 에서 5247~5346 예약에 걸려 막혔다(2026-11-25). 17300 은 기본 범위(49152~65535)와 그 낮아진 범위를 둘 다 피한다. **저장된 값은 옮기지 않는다** — 5300 이 되던 PC 의 등록이 업데이트로 끊기면 안 된다. `AppState.McpHttpPort` — 앱 전역 설정이 이미 한 곳(`%APPDATA%\UartTerminal\state.json`)에 모여 있어 자리가 있다 |
 | **인스턴스 2개** | **두 번째는 HTTP 를 포기** (거절) | 바인딩 실패를 잡아 HTTP 없이 정상 동작하고, 상태 표시줄로 알린다. 등록 URL 이 안 흔들린다. 1단계에서는 Named Pipe 가 살아 있어 **두 번째 인스턴스도 기능 손실이 없다.** 단일 인스턴스 앱으로 바꾸는 건 지금 없는 동작을 새로 만드는 것이라 이번 범위 밖 |
 | **읽기 전용 모드** | **포트별 유지** | `UartBridge.ReadOnly` 를 그대로 쓴다. `Resolve(port)` 가 브리지를 돌려주므로 판정이 **자동으로 따라온다** — 추가 코드 사실상 0. 마스터는 읽기 전용, 슬레이브는 쓰기 허용 같은 구성도 유지된다 |
 | **MCP 켜기 UI** | **노출된 포트가 1개 이상일 때만 기동** | 포트별 토글의 의미를 "이 포트를 MCP 에 노출"로 바꾸고, 노출이 0 이면 소켓을 열지 않는다. MCP 를 안 쓰는 날에는 지금과 체감이 같고, 세션의 `McpOnOpen` 도 그대로 산다 |
@@ -257,8 +257,8 @@ framework-dependent 쪽은 크기는 그대로지만 **ASP.NET Core 런타임을
 
 | 결정 | 파일 |
 |---|---|
-| 포트 번호 | `AppState.cs` — `McpHttpPort` (기본 5300) |
-| 두 번째 인스턴스 | `McpHttpServer.Start()` — 바인딩 예외를 삼키고 `Failed` 상태로. 상태 표시줄 메시지 |
+| 포트 번호 | `AppState.cs` — `McpHttpPort` (기본 17300) |
+| 두 번째 인스턴스 / 막힌 포트 | `McpHttpServer.ClassifyStartFailure()` — 바인딩 예외를 삼키고 `PortInUse`·`PortBlocked`·`Failed` 로 가른다. 상태 표시줄 꼬리표 + 툴팁(`McpHost.HttpTroubleText`) |
 | 읽기 전용 | **변경 없음** (`UartBridge.ReadOnly`) |
 | 기동 시점 | `BridgeRegistry` 등록 수가 0↔1 을 넘을 때 호스트 기동/정지 |
 
@@ -334,9 +334,10 @@ HTTP 가 실제로 지불하는 비용은 처리량이 아니라 **배포 +26 MB
 |---|---|---|---|
 | 포트 지정 실수 | 엉뚱한 보드에 명령이 나감 | §3.3 — 포트 2개 이상이면 **생략 금지** | 처리됨 (HTTP 왕복 테스트로 고정) |
 | WPF + 웹 호스트 | UI 스레드/종료 처리, 패키지 호환 | 1단계 병행 + 사전 스파이크 | 처리됨 (§4.1) |
-| 포트 충돌 | 다른 프로그램이 5300 사용 | `AddressInUseException` 을 타입으로 잡아 `PortInUse` 상태로, 앱은 파이프로 계속 동작 | 처리됨 |
+| 포트 충돌 | 다른 프로그램이 같은 포트 사용 | `AddressInUseException` 을 타입으로 잡아 `PortInUse` 상태로, 앱은 HTTP 없이 계속 동작 | 처리됨 |
+| **OS 포트 예약** | 포트가 비어 있어도 Windows 가 바인드 거부(WSAEACCES) — Hyper-V·WSL·Docker 가 동적 범위 안에서 구간 예약. 예전엔 `Failed` 로 묶여 상태 표시줄에 원인 없이 "HTTP 실패" | 기본 포트를 동적 범위 밖(17300)으로. `SocketError.AccessDenied` 를 `PortBlocked` 로 갈라 "HTTP N 막힘" + 툴팁에 조치·확인 명령 | 처리됨 (2026-11-25) |
 | 방화벽 팝업 | 첫 실행 시 Windows 방화벽 | `127.0.0.1` 바인딩이면 대개 뜨지 않음. 뜨면 거부해도 동작 | — |
-| **로컬 무인증** | 루프백에 열어도 **브라우저는 닿는다** — 사용자가 방문한 웹페이지가 `fetch('http://127.0.0.1:5300/mcp')` 로 UART 를 조작할 수 있다(DNS rebinding) | MCP 규약이 권고하는 **Origin 검사**. MCP 클라이언트는 Origin 을 안 붙이고 브라우저는 반드시 붙이므로, 로컬이 아닌 Origin 이면 403 | 처리됨 |
+| **로컬 무인증** | 루프백에 열어도 **브라우저는 닿는다** — 사용자가 방문한 웹페이지가 `fetch('http://127.0.0.1:17300/mcp')` 로 UART 를 조작할 수 있다(DNS rebinding) | MCP 규약이 권고하는 **Origin 검사**. MCP 클라이언트는 Origin 을 안 붙이고 브라우저는 반드시 붙이므로, 로컬이 아닌 Origin 이면 403 | 처리됨 |
 | **배포 +26 MB** | self-contained single-file 이 128 → 155 MB | 1단계는 되돌리기 쉬움. 2단계 전에 판단 | **미결 — §4.1.1** |
 | 남은 구멍 | Origin 을 안 붙이는 **로컬 프로세스**는 여전히 접근 가능 | 파이프도 같은 성질이었다(현재 사용자 ACL). 토큰이 필요해지면 별도 설계 | 알고 있음 |
 
@@ -357,7 +358,7 @@ HTTP 가 실제로 지불하는 비용은 처리량이 아니라 **배포 +26 MB
 - [x] **실제 앱 + 실제 보드 2대(COM4·COM9)** — MCP 를 켜니 `127.0.0.1:5300` 이 열렸고, 9종 전부 `port` 노출,
       생략 시 두 포트명과 함께 거절, 포트를 지정하면 각각 자기 보드로(수신 670B vs 0B 로 구분), 외부 Origin 403.
       켜기 전에는 소켓이 열리지 않는 것도 확인 (2026-08-28)
-- [ ] 마지막 포트의 MCP 를 끄면 5300 이 닫히는지
+- [ ] 마지막 포트의 MCP 를 끄면 엔드포인트 포트가 닫히는지
 - [x] **실사용 왕복** — `--scope user` 등록 후, 이미 떠 있던 Claude 세션에서 `uart_send "ver"` →
       `uart_expect` 로 응답 확인(335 bytes, `dropped_bytes` 0). 세션을 다시 띄울 필요가 없었다
 - [x] `UartTerminal.exe` 종료 후 — `claude mcp list` 가 `ConnectionRefused` 로 명확히 보고

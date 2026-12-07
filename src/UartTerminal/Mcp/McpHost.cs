@@ -46,4 +46,18 @@ internal static class McpHost
 
         StateChanged?.Invoke();
     }
+
+    /// <summary>
+    /// HTTP 엔드포인트가 못 떴을 때 사용자에게 보일 설명. 정상(또는 아직 안 켬)이면 null.
+    ///
+    /// <para>상태 표시줄 툴팁과 MCP 를 켤 때의 알림이 같은 문장을 쓴다. 알림은 몇 초 뒤 사라지므로
+    /// <b>툴팁이 원인을 남겨 두는 자리</b>다 — 예전에는 "HTTP 실패" 만 남고 이유를 볼 곳이 없었다.</para>
+    /// </summary>
+    public static string? HttpTroubleText() => Server switch
+    {
+        { State: McpHttpState.PortInUse } s => Loc.F("Doc.McpHttpPortInUse", s.Port),
+        { State: McpHttpState.PortBlocked } s => Loc.F("Doc.McpHttpPortBlocked", s.Port),
+        { State: McpHttpState.Failed } s => Loc.F("Doc.McpHttpFailed", s.Port, s.FailureDetail ?? ""),
+        _ => null,
+    };
 }

@@ -197,6 +197,7 @@ public sealed class Loc : INotifyPropertyChanged
         // 엔드포인트는 앱당 하나라 탭별 상태 뒤에 덧붙인다. {0} = TCP 포트 번호.
         ["Status.McpHttpOn"] = (" · HTTP {0}", " · HTTP {0}"),
         ["Status.McpHttpInUse"] = (" · HTTP {0} 사용 중", " · HTTP {0} in use"),
+        ["Status.McpHttpBlocked"] = (" · HTTP {0} 막힘", " · HTTP {0} blocked"),
         ["Status.McpHttpFailed"] = (" · HTTP 실패", " · HTTP failed"),
         ["Tip.CloseTab"] = ("탭 닫기", "Close tab"),
         // 탭 우클릭 메뉴. 메뉴바와 같은 동작이라 접근키(_) 없는 짧은 문구를 따로 둔다.
@@ -482,6 +483,17 @@ public sealed class Loc : INotifyPropertyChanged
                                  "Copied the MCP HTTP registration command.\nOne registration covers every port you open."),
         ["Doc.McpHttpPortInUse"] = ("HTTP 포트 {0} 을(를) 다른 프로그램이 쓰고 있습니다.\nUartTerminal 이 이미 떠 있으면 그쪽이 엔드포인트를 쥡니다 — 이 창의 포트는 AI 에 노출되지 않습니다.",
                                     "Another program is using HTTP port {0}.\nIf UartTerminal is already running, that instance holds the endpoint — this window's port is not exposed to AI."),
+        // 포트가 비어 있어도 OS 가 막는 경우(WSAEACCES). 재시도로는 안 풀리므로 바꾸는 법까지 적는다.
+        ["Doc.McpHttpPortBlocked"] = ("Windows 가 HTTP 포트 {0} 을(를) 막아 열 수 없습니다 — 아무도 안 쓰고 있어도 마찬가지입니다.\n" +
+                                      "Hyper-V·WSL·Docker 가 예약한 구간에 든 경우가 대부분이라 다시 시도해도 풀리지 않습니다.\n" +
+                                      "앱을 닫고 %APPDATA%\\UartTerminal\\state.json 의 \"McpHttpPort\" 를 예약 구간 밖의 번호로 바꾼 뒤 다시 여세요.\n" +
+                                      "예약 구간 확인: netsh int ipv4 show excludedportrange protocol=tcp",
+                                      "Windows refuses to open HTTP port {0}, even though nothing is using it.\n" +
+                                      "Usually the port falls in a range reserved by Hyper-V, WSL or Docker, so retrying will not help.\n" +
+                                      "Close the app, change \"McpHttpPort\" in %APPDATA%\\UartTerminal\\state.json to a number outside the reserved ranges, then reopen.\n" +
+                                      "List reserved ranges: netsh int ipv4 show excludedportrange protocol=tcp"),
+        ["Doc.McpHttpFailed"] = ("HTTP 포트 {0} 을(를) 열지 못했습니다: {1}",
+                                 "Could not open HTTP port {0}: {1}"),
 
         // ── MCP 사용 안내 다이얼로그 ──
         // 등록 스코프는 Claude Code 쪽 개념이라 앱 어디에도 힌트가 없다. 그래서 여기서 한 번에 설명한다.

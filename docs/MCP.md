@@ -14,7 +14,7 @@ Windows에서 **COM 포트는 한 프로세스만 열 수 있다**. 따라서 �
 
 ```
 ┌────────────┐   HTTP    ┌───────────────────────────────────┐
-│ Claude Code │─────────▶│ UartTerminal.exe (127.0.0.1:5300) │──▶ COM4 / COM9 / …
+│ Claude Code │─────────▶│ UartTerminal.exe (127.0.0.1:17300)│──▶ COM4 / COM9 / …
 └────────────┘           │  └ McpHttpServer → BridgeRegistry │
                          │       └ UartBridge → SerialPort   │
                          └───────────────────────────────────┘
@@ -39,7 +39,7 @@ HTTP 트랜스포트가 생기면서 그 계층이 없어졌고, 등록 명령�
 
 1. UartTerminal에서 대상 포트로 연결한다.
 2. 메뉴 **[MCP] → "MCP 서버 활성화"** 체크.
-   상태바에 `MCP: 켜짐 (COM4) · HTTP 5300` 이 뜬다 — 앞쪽이 이 탭의 노출 포트, 뒤쪽이 앱 공용 엔드포인트다.
+   상태바에 `MCP: 켜짐 (COM4) · HTTP 17300` 이 뜬다 — 앞쪽이 이 탭의 노출 포트, 뒤쪽이 앱 공용 엔드포인트다.
 3. 필요 시 **[MCP] → "AI 읽기 전용"** 으로 쓰기·제어를 차단할 수 있다(아래 §3).
 
 ### 2.2 Claude Code에 등록
@@ -47,13 +47,15 @@ HTTP 트랜스포트가 생기면서 그 계층이 없어졌고, 등록 명령�
 메뉴 **[MCP] → "등록 명령 복사 (claude mcp add)"**:
 
 ```bash
-claude mcp add --transport http uart http://127.0.0.1:5300/mcp
+claude mcp add --transport http uart http://127.0.0.1:17300/mcp
 ```
 
 - **PC 가 바뀌어도 같은 명령이다** — 체크아웃 경로도 COM 번호도 들어가지 않아 저장소의 `.mcp.json` 에 커밋해도 된다.
 - **포트를 몇 개 열든 등록은 하나.** 대상은 도구의 `port` 인자로 고른다(§2.4).
 - 여러 프로젝트에서 쓸 거면 `--scope user` 를 붙여 이 PC 전체에 등록해 두면 된다.
-- 포트 번호는 `%APPDATA%\UartTerminal\state.json` 의 `mcpHttpPort` 로 바꾼다(기본 5300).
+- 포트 번호는 `%APPDATA%\UartTerminal\state.json` 의 `"McpHttpPort"` 로 바꾼다(기본 17300). 앱을 **닫은 뒤** 고쳐야 한다 —
+  떠 있는 앱은 종료할 때 자기가 읽어 둔 값으로 파일을 다시 쓴다. 키는 대소문자를 구분한다(`mcpHttpPort` 로 쓰면 무시된다).
+- **v1.16 까지의 기본값은 5300** 이었다. 이미 저장된 값은 업데이트해도 옮기지 않는다 — 5300 이 되던 PC 의 등록이 끊기지 않게.
 
 > **포트가 바뀌어도 재등록이 필요 없다.** URL 에 COM 번호가 없기 때문이다.
 > 재연결로 COM 번호가 달라지면 노출 이름만 새 포트로 옮겨가고, 도구 호출의 `port` 만 새 이름을 쓰면 된다.
@@ -65,7 +67,7 @@ claude mcp add --transport http uart http://127.0.0.1:5300/mcp
 Claude Code 세션이 먼저 떠 있어도 된다. 나중에 앱에서 MCP 를 켜면 그 세션에서 도구가 잡힌다(실사용 확인).
 
 > `UartTerminal.exe` 가 이미 떠 있는데 또 띄우면, 두 번째는 포트가 잡혀 있어 HTTP 를 포기하고 상태 표시줄에
-> `HTTP 5300 사용 중` 을 띄운다. 앱은 정상 동작하지만 **그 창의 포트는 AI 에 노출되지 않는다.**
+> `HTTP 17300 사용 중` 을 띄운다. 앱은 정상 동작하지만 **그 창의 포트는 AI 에 노출되지 않는다.**
 > 먼저 뜬 인스턴스가 엔드포인트를 계속 쥔다.
 
 ### 2.4 여러 포트를 동시에 — `port` 인자
@@ -100,7 +102,7 @@ Claude Code 세션이 먼저 떠 있어도 된다. 나중에 앱에서 MCP 를 �
 
 - **`127.0.0.1` 에만 바인딩한다.** 같은 네트워크의 다른 PC 는 닿지 않는다.
 - **Origin 검사.** 루프백에 열어도 브라우저는 닿으므로, 사용자가 방문한 웹페이지가
-  `fetch('http://127.0.0.1:5300/mcp')` 로 UART 를 조작하려 들 수 있다(DNS rebinding).
+  `fetch('http://127.0.0.1:17300/mcp')` 로 UART 를 조작하려 들 수 있다(DNS rebinding).
   MCP 클라이언트는 `Origin` 을 붙이지 않고 브라우저는 반드시 붙이므로, **로컬이 아닌 Origin 이면 403** 이다.
 - **로컬 프로세스에 대한 인증은 없다.** 소켓이 열려 있는 동안에는 이 PC 의 어떤 프로그램이든 접근할 수 있다
   (전송이 Named Pipe 였을 때의 '현재 사용자 ACL' 과 같은 수준이다). 쓰지 않을 때 MCP 를 꺼 두면 소켓이 닫힌다.
@@ -294,8 +296,18 @@ ESP32 devkit 의 자동 프로그램 회로(DTR→IO0 / RTS→EN)로 보드를 �
 - **`uart_open`이 계속 `in_use`**: 외부 도구(esptool 등)가 아직 포트를 잡고 있음 → 프로세스 종료 확인 후 재시도.
 - **여러 창/탭**: 등록 하나로 전부 본다. 대상은 `port` 로 고른다.
 - **"열린 포트가 여러 개입니다" 오류**: 의도된 거절이다 → `port` 를 지정하거나 `uart_status` 로 목록을 먼저 본다.
-- **연결이 안 됨**: 상태 표시줄의 `HTTP …` 표시를 본다 — 아무 표시도 없으면 MCP 를 켠 포트가 없는 것이고,
-  `HTTP 5300 사용 중` 이면 UartTerminal 두 번째 인스턴스 등 다른 프로세스가 포트를 쥐고 있는 것이다.
+- **연결이 안 됨**: 상태 표시줄의 `HTTP …` 표시를 본다(마우스를 올리면 원인과 조치가 툴팁으로 나온다).
+  - 아무 표시도 없으면 MCP 를 켠 포트가 없는 것이다.
+  - `HTTP 17300 사용 중` — UartTerminal 두 번째 인스턴스 등 다른 프로세스가 포트를 쥐고 있다. 그쪽을 닫으면 풀린다.
+  - `HTTP 17300 막힘` — 포트가 **비어 있어도** Windows 가 바인드를 거부했다(WSAEACCES). Hyper-V·WSL·Docker 가
+    부팅 때 동적 포트 범위 안에서 구간을 예약하면 이렇게 된다. 재시도로는 안 풀리니 `McpHttpPort` 를 바꾼다(§2.2).
+    ```bash
+    netsh int ipv4 show excludedportrange protocol=tcp
+    netsh int ipv4 show dynamicport tcp
+    ```
+    앞의 것이 예약 구간, 뒤의 것이 동적 범위다. 둘 다 피한 번호를 고르면 된다.
+    포트를 바꾸면 Claude Code 등록 URL 도 같이 바꿔야 한다(`claude mcp remove uart` 후 다시 `add`).
+  - `HTTP 실패` — 위 둘이 아닌 이유다. 툴팁에 원문이, `%LOCALAPPDATA%\UartTerminal\diag.log` 에 스택이 남는다.
 
 ---
 

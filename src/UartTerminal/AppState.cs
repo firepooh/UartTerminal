@@ -71,9 +71,18 @@ public sealed class AppState
     /// <summary>
     /// MCP HTTP 엔드포인트가 쓸 TCP 포트(127.0.0.1 전용). COM 번호와 달리 <b>우리가 정하는 값</b>이라
     /// PC 가 바뀌어도 같게 둘 수 있고, 그래서 등록 명령이 고정된다(docs/mcp-http-transport.md §5).
-    /// 다른 프로그램과 겹칠 때만 손대면 된다 — 겹치면 상태 표시줄이 알린다.
+    /// 다른 프로그램과 겹치거나 OS 가 막을 때만 손대면 된다 — 그러면 상태 표시줄이 알린다.
+    ///
+    /// <para><b>기본값은 Windows 동적 포트 범위 밖에서 고른다.</b> Hyper-V·WSL·Docker 는 부팅 때
+    /// 동적 범위 <i>안에서</i> 구간을 예약하고, 예약된 포트는 비어 있어도 열리지 않는다.
+    /// 동적 범위는 기본이 49152~65535 지만 1024 부터로 내려간 PC 가 실제로 있다 — 1024~15000 에서
+    /// 5247~5346 이 예약돼 예전 기본값 5300 이 막혔다. 17300 은 두 경우 모두 밖이다
+    /// (<c>McpHttpServerTests.DefaultPort_IsOutsideWindowsDynamicRanges</c> 가 지킨다).</para>
+    ///
+    /// <para>이미 저장된 <c>state.json</c> 의 값은 옮기지 않는다 — 5300 이 잘 되던 PC 의
+    /// 등록(<c>…:5300/mcp</c>)이 업데이트 한 번에 끊기기 때문이다. 막힌 PC 는 상태 표시줄이 바꾸라고 알린다.</para>
     /// </summary>
-    public int McpHttpPort { get; set; } = 5300;
+    public int McpHttpPort { get; set; } = 17300;
 
     /// <summary>라인별 수신 타임스탬프 표시. 모든 창/탭 공통 전역 설정, 기본 꺼짐.</summary>
     public bool ShowTimestamps { get; set; }

@@ -1,6 +1,7 @@
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Sockets;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Connections;
 using Microsoft.AspNetCore.Hosting;
@@ -22,6 +23,12 @@ public enum McpHttpState
     Running,
     /// <summary>포트를 다른 프로세스가 쥐고 있다 — 보통 UartTerminal 두 번째 인스턴스.</summary>
     PortInUse,
+    /// <summary>
+    /// OS 가 바인드를 거부했다(WSAEACCES). 포트가 <b>비어 있어도</b> 난다 — Hyper-V·WSL·Docker 가
+    /// 부팅 때 동적 포트 범위 안에서 구간을 예약하면 그 구간은 아무도 열지 못한다
+    /// (<c>netsh int ipv4 show excludedportrange protocol=tcp</c>). 기다려도 안 풀리니 포트를 바꿔야 한다.
+    /// </summary>
+    PortBlocked,
     Failed,
 }
 
@@ -54,7 +61,7 @@ public sealed class McpHttpServer
 
     public McpHttpState State { get; private set; } = McpHttpState.Stopped;
 
-    /// <summary>실행 중일 때의 등록용 URL(예: <c>http://127.0.0.1:5300/mcp</c>). 그 외에는 null.</summary>
+    /// <summary>실행 중일 때의 등록용 URL(예: <c>http://127.0.0.1:17300/mcp</c>). 그 외에는 null.</summary>
     public string? Endpoint { get; private set; }
 
     /// <summary>기동 실패 사유(사람이 읽는 원문). 진단 로그와 툴팁에 쓴다.</summary>
@@ -114,16 +121,44 @@ public sealed class McpHttpServer
             }
             catch (Exception ex)
             {
-                // 포트 충돌은 흔한 정상 실패다(두 번째 인스턴스). 앱은 그대로 살고 파이프로 계속 동작한다.
-                bool inUse = ex is IOException { InnerException: AddressInUseException }
-                             || ex.InnerException is AddressInUseException;
-                State = inUse ? McpHttpState.PortInUse : McpHttpState.Failed;
+                // 실패해도 앱은 그대로 산다 — AI 연결만 못 할 뿐 터미널은 정상이다.
+                State = ClassifyStartFailure(ex);
                 Endpoint = null;
                 FailureDetail = ex.Message;
-                DiagLog.Exception(inUse ? "McpHttpServer.Start(포트 사용 중)" : "McpHttpServer.Start", ex);
+                DiagLog.Exception($"McpHttpServer.Start({State}, 포트 {Port})", ex);
                 SafeDispose(app);
             }
         }
+    }
+
+    /// <summary>
+    /// 기동 실패를 <b>사용자가 할 조치</b>별로 가른다. 셋은 대응이 다르다 —
+    /// <see cref="McpHttpState.PortInUse"/> 는 포트를 쥔 프로그램(대개 다른 UartTerminal)을 닫으면 풀리고,
+    /// <see cref="McpHttpState.PortBlocked"/> 는 아무것도 안 떠 있어도 안 풀려 포트를 바꿔야 하며,
+    /// 나머지(<see cref="McpHttpState.Failed"/>)는 원인을 모른다.
+    ///
+    /// <para><b>회귀:</b> 예전에는 <c>AddressInUse</c> 만 골라내고 나머지를 전부 <c>Failed</c> 로 묶었다.
+    /// 동적 포트 범위가 1024~15000 으로 내려가 있는 PC 에서 Hyper-V 가 5247~5346 을 예약하자
+    /// 기본 포트 5300 이 막혔는데, 상태 표시줄에는 원인 없이 "HTTP 실패" 만 떴다(2026-11-25).</para>
+    ///
+    /// <para>예외 사슬을 끝까지 훑는다. Kestrel 은 주소 충돌을 <c>IOException → AddressInUseException</c>
+    /// 으로 감싸지만 권한 거부는 <c>SocketException</c> 을 그대로 던진다 — 감싸는 깊이는 버전마다
+    /// 달라질 수 있어 거기에 기대지 않는다.</para>
+    /// </summary>
+    public static McpHttpState ClassifyStartFailure(Exception ex)
+    {
+        for (Exception? e = ex; e is not null; e = e.InnerException)
+        {
+            switch (e)
+            {
+                case AddressInUseException:
+                case SocketException { SocketErrorCode: SocketError.AddressAlreadyInUse }:
+                    return McpHttpState.PortInUse;
+                case SocketException { SocketErrorCode: SocketError.AccessDenied }:
+                    return McpHttpState.PortBlocked;
+            }
+        }
+        return McpHttpState.Failed;
     }
 
     /// <summary>
@@ -202,7 +237,7 @@ public sealed class McpHttpServer
 
     /// <summary>
     /// 루프백에 열어도 <b>브라우저</b>는 닿는다 — 사용자가 방문한 웹페이지가
-    /// <c>fetch('http://127.0.0.1:5300/mcp')</c> 로 UART 를 조작하려 들 수 있다(DNS rebinding).
+    /// <c>fetch('http://127.0.0.1:17300/mcp')</c> 로 UART 를 조작하려 들 수 있다(DNS rebinding).
     /// MCP 규약이 권고하는 Origin 검사를 여기서 한다: MCP 클라이언트는 Origin 을 붙이지 않고,
     /// 브라우저는 반드시 붙이므로 <b>로컬이 아닌 Origin 이 있으면 거절</b>하면 된다.
     /// </summary>
