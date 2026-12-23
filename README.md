@@ -54,9 +54,13 @@ Claude Code 같은 AI도 같은 포트에 연결해 함께 쓸 수 있다.
 
 창을 넓히거나 좁히면 긴 줄이 창 폭에 맞춰 다시 나뉜다. 한글도 글자 폭에 맞게 정렬된다.
 
-| 넓은 창 | 좁은 창 |
-|---|---|
-| ![넓은 창에서 본 로그](docs/images/reflow-wide.png) | ![좁은 창에서 본 같은 로그](docs/images/reflow-narrow.png) |
+**넓은 창**
+
+![넓은 창에서 본 로그](docs/images/reflow-wide.png)
+
+**좁은 창**
+
+<img src="docs/images/reflow-narrow.png" width="600" alt="좁은 창에서 본 같은 로그">
 
 - ESP-IDF 로그의 색을 그대로 표시하고, 최근 10,000줄을 보관한다.
 - `Ctrl+F`로 로그에서 글자를 찾는다.
