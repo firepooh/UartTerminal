@@ -23,18 +23,33 @@ public class ConnectionControllerTests
         public readonly ConnectionController Ctl;
         public readonly UartBridge Bridge;
 
+        /// <summary>가짜 시계. 재시도 대기가 이 시각을 올린다 — 실제로 기다리지 않는다.</summary>
+        public long NowMs = 1_000_000;
+        public int Sleeps;
+
+        /// <summary>이 시각 전까지는 포트가 아직 안 놓인 것으로 본다(닫은 직후 Windows 가 쥐고 있는 동안).</summary>
+        public long BusyUntilMs;
+
         public Harness()
         {
             var engine = new TerminalEngine(new UTF8Encoding(false));
             var bridge = Bridge = new UartBridge(engine);
             Ctl = new ConnectionController(
                 engine, bridge,
-                factory: () => { var f = new FakeSerialSession(Port) { OpenMode = NextMode }; Created.Add(f); return f; },
+                factory: () =>
+                {
+                    var mode = NowMs < BusyUntilMs ? FakeOpenMode.InUse : NextMode;
+                    var f = new FakeSerialSession(Port) { OpenMode = mode };
+                    Created.Add(f);
+                    return f;
+                },
                 portName: () => Port,
                 post: a => a(),                 // 동기 실행(테스트에서 즉시 처리)
                 autoReconnect: () => AutoReconnect,
                 notify: () => { },
-                status: _ => { });
+                status: _ => { },
+                sleep: ms => { Sleeps++; NowMs += ms; },
+                nowMs: () => NowMs);
         }
 
         public FakeSerialSession Last => Created[^1];
@@ -92,6 +107,92 @@ public class ConnectionControllerTests
 
         var r = h.Bridge.Read(cursor: null, maxBytes: 200, stripAnsi: true);
         Assert.Equal("", r.Data);
+    }
+
+    // ── 방금 닫은 포트를 곧바로 다시 열기(속도 변경·재연결·세션 적용) ─────────────
+
+    /// <summary>
+    /// v1.17.0 결함: 상태바에서 속도를 바꾸면 닫자마자 다시 여는데, Windows 가 포트를 놓기까지 수십 ms 가 걸려
+    /// "다른 프로그램이 사용 중" 으로 실패하고 연결이 끊겼다(CP210x 실측 60번 중 56번 실패).
+    /// </summary>
+    [Fact]
+    public void UserOpen_RightAfterOwnClose_RetriesUntilPortIsReleased()
+    {
+        var h = new Harness();
+        h.Ctl.OpenUserInitiated();
+
+        h.Ctl.CloseCurrentSession();
+        h.BusyUntilMs = h.NowMs + 41;             // 실측 최댓값
+        Assert.Equal(OpenOutcome.Success, h.Ctl.OpenUserInitiated());
+
+        Assert.True(h.Ctl.IsConnected);
+        Assert.InRange(h.Sleeps, 1, 5);
+    }
+
+    /// <summary>연결 해제 직후 다시 연결해도 같다(탭의 점을 연달아 누르는 경우).</summary>
+    [Fact]
+    public void UserOpen_RightAfterDisconnect_Retries()
+    {
+        var h = new Harness();
+        h.Ctl.OpenUserInitiated();
+
+        h.Ctl.Disconnect();
+        h.BusyUntilMs = h.NowMs + 41;
+        Assert.Equal(OpenOutcome.Success, h.Ctl.OpenUserInitiated());
+    }
+
+    /// <summary>끝내 안 열리면 정해진 시간만 기다리고 알린다 — 화면이 하염없이 멈추면 안 된다.</summary>
+    [Fact]
+    public void UserOpen_GivesUp_AfterReleaseWindow()
+    {
+        var h = new Harness();
+        h.Ctl.OpenUserInitiated();
+
+        h.Ctl.CloseCurrentSession();
+        long closedAt = h.NowMs;
+        h.NextMode = FakeOpenMode.InUse;          // 그 사이 다른 프로그램이 가져갔다
+        Assert.Equal(OpenOutcome.InUse, h.Ctl.OpenUserInitiated());
+
+        Assert.False(h.Ctl.IsConnected);
+        Assert.InRange(h.NowMs - closedAt, 900, 1100);
+    }
+
+    /// <summary>다른 프로그램이 쥔 포트는 기다려도 소용없다 — 처음 여는 포트는 바로 알린다.</summary>
+    [Fact]
+    public void UserOpen_PortHeldByOthers_FailsWithoutWaiting()
+    {
+        var h = new Harness { NextMode = FakeOpenMode.InUse };
+
+        Assert.Equal(OpenOutcome.InUse, h.Ctl.OpenUserInitiated());
+        Assert.Equal(0, h.Sleeps);
+    }
+
+    /// <summary>방금 닫은 것은 COM8 이고 여는 것은 COM9 다 — COM9 를 쥔 것은 우리가 아니다.</summary>
+    [Fact]
+    public void UserOpen_DifferentPort_FailsWithoutWaiting()
+    {
+        var h = new Harness();
+        h.Ctl.OpenUserInitiated();
+
+        h.Ctl.CloseCurrentSession();
+        h.Port = "COM9";
+        h.NextMode = FakeOpenMode.InUse;
+        Assert.Equal(OpenOutcome.InUse, h.Ctl.OpenUserInitiated());
+        Assert.Equal(0, h.Sleeps);
+    }
+
+    /// <summary>닫은 지 오래됐으면 '사용 중' 은 다른 프로그램 탓이다.</summary>
+    [Fact]
+    public void UserOpen_LongAfterOwnClose_FailsWithoutWaiting()
+    {
+        var h = new Harness();
+        h.Ctl.OpenUserInitiated();
+
+        h.Ctl.CloseCurrentSession();
+        h.NowMs += 5_000;
+        h.NextMode = FakeOpenMode.InUse;
+        Assert.Equal(OpenOutcome.InUse, h.Ctl.OpenUserInitiated());
+        Assert.Equal(0, h.Sleeps);
     }
 
     // ── 종료 사유별 판단 ─────────────────────────────────────────────────────────

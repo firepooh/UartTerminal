@@ -31,6 +31,19 @@ public sealed class ConnectionController
     private readonly Func<bool> _autoReconnect;
     private readonly Action _notify;
     private readonly Action<string> _status;
+    private readonly Action<int> _sleep;
+    private readonly Func<long> _nowMs;
+
+    /// <summary>
+    /// 이 앱이 포트를 닫은 뒤 '사용 중' 을 자기 탓으로 보고 다시 시도하는 시간과 간격(ms).
+    /// 실측(CP210x): 닫자마자 열면 60번 중 56번 실패하고, 26~41ms 뒤에는 모두 열렸다.
+    /// 드라이버마다 다를 수 있어 넉넉히 잡는다.
+    /// </summary>
+    internal const int OwnReleaseWindowMs = 1000;
+    internal const int OwnReleaseRetryMs = 20;
+
+    private string? _ownClosedPort;   // 이 앱이 마지막으로 닫은 포트와 그 시각
+    private long _ownClosedAtMs;
 
     private ISerialSession? _session;
     private bool _connected;
@@ -43,7 +56,8 @@ public sealed class ConnectionController
         TerminalEngine engine, UartBridge bridge,
         Func<ISerialSession> factory, Func<string> portName,
         Action<Action> post, Func<bool> autoReconnect,
-        Action notify, Action<string> status)
+        Action notify, Action<string> status,
+        Action<int>? sleep = null, Func<long>? nowMs = null)
     {
         _engine = engine;
         _bridge = bridge;
@@ -53,6 +67,8 @@ public sealed class ConnectionController
         _autoReconnect = autoReconnect;
         _notify = notify;
         _status = status;
+        _sleep = sleep ?? Thread.Sleep;
+        _nowMs = nowMs ?? (() => Environment.TickCount64);
     }
 
     public bool IsConnected => _connected;
@@ -87,7 +103,9 @@ public sealed class ConnectionController
     // ── 오픈 ─────────────────────────────────────────────────────────────────────
 
     /// <summary>세션 오픈 핵심(조용함: 팝업/포커스 없음). 성공 시 세션 설정 + 'AI 양보' 해제.</summary>
-    public OpenOutcome Open()
+    public OpenOutcome Open() => Open(logInUse: true);
+
+    private OpenOutcome Open(bool logInUse)
     {
         var session = _factory();
         void OnClosedLocal(SerialCloseReason reason) => _post(() => HandleSessionClosed(session, reason));
@@ -102,7 +120,7 @@ public sealed class ConnectionController
         catch (UnauthorizedAccessException)
         {
             DiscardFailedSession(session, OnData, OnClosedLocal);
-            DiagLog.Warn($"포트 사용 중: {_portName()}");
+            if (logInUse) DiagLog.Warn($"포트 사용 중: {_portName()}");
             _notify();
             return OpenOutcome.InUse;
         }
@@ -125,12 +143,43 @@ public sealed class ConnectionController
         return OpenOutcome.Success;
     }
 
-    /// <summary>사용자 개시 오픈: 진행 중 자동 재연결을 끄고 'AI 양보'를 선(先)해제한 뒤 오픈(실패해도 [AI 양보] 잔존 방지).</summary>
+    /// <summary>
+    /// 사용자 개시 오픈: 진행 중 자동 재연결을 끄고 'AI 양보'를 선(先)해제한 뒤 오픈(실패해도 [AI 양보] 잔존 방지).
+    ///
+    /// 속도 변경·재연결·세션 적용은 <b>같은 포트를 닫고 곧바로 다시 연다</b>. Close 가 돌아와도 Windows 가 포트를
+    /// 실제로 놓기까지 수십 ms 가 걸려, 그 사이의 오픈은 '사용 중' 으로 실패한다. 방금 이 앱이 닫은 포트라면
+    /// 짧게 다시 시도한다. 다른 프로그램이 쥔 포트는 기다려도 소용없으므로 지금처럼 바로 알린다.
+    /// </summary>
     public OpenOutcome OpenUserInitiated()
     {
         StopAutoReconnect();
         _mcpReleased = false;
-        return Open();
+
+        int retries = 0;
+        var outcome = Open(logInUse: false);
+        while (outcome == OpenOutcome.InUse && JustClosedByUs())
+        {
+            _sleep(OwnReleaseRetryMs);
+            retries++;
+            outcome = Open(logInUse: false);
+        }
+
+        if (outcome == OpenOutcome.InUse) DiagLog.Warn($"포트 사용 중: {_portName()} (다시 시도 {retries}회)");
+        else if (retries > 0) DiagLog.Info($"방금 닫은 포트라 다시 시도해 열었다: {_portName()} ({retries}회)");
+        return outcome;
+    }
+
+    private bool JustClosedByUs() =>
+        _ownClosedPort is not null
+        && string.Equals(_ownClosedPort, _portName(), StringComparison.OrdinalIgnoreCase)
+        && _nowMs() - _ownClosedAtMs < OwnReleaseWindowMs;
+
+    /// <summary>이 앱이 쥔 포트를 닫고, 어느 포트를 언제 닫았는지 남긴다(<see cref="OpenUserInitiated"/> 가 쓴다).</summary>
+    private void CloseOwned(ISerialSession session)
+    {
+        try { session.Close(); } catch { }
+        _ownClosedPort = session.PortName;
+        _ownClosedAtMs = _nowMs();
     }
 
     /// <summary>
@@ -294,7 +343,7 @@ public sealed class ConnectionController
         _bridge.DetachSession();
         _notify();
         _status(Loc.S("Conn.Disconnected"));
-        if (s is not null) { try { s.Close(); } catch { } }
+        if (s is not null) CloseOwned(s);
     }
 
     /// <summary>재연결 다이얼로그 등에서 기존 세션만 조용히 닫기(교체 직전).</summary>
@@ -305,7 +354,7 @@ public sealed class ConnectionController
         _session = null;
         _connected = false;
         _bridge.DetachSession();
-        try { s.Close(); } catch { }
+        CloseOwned(s);
         _notify();
     }
 
@@ -326,7 +375,7 @@ public sealed class ConnectionController
         _notify();
         _status(Loc.F("Conn.McpReleased", _portName()));
         DiagLog.Info($"MCP 포트 양보(uart_close): {_portName()}");
-        if (s is not null) { try { s.Close(); } catch { } }
+        if (s is not null) CloseOwned(s);
 
         return new PortActionResult
         {
