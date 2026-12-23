@@ -154,7 +154,7 @@ public sealed class CommandStoreTests : IDisposable
     }
 
     /// <summary>
-    /// 전에는 여기서 개행을 공백으로 눕혀 '한 줄' 을 강제했다(README §8 비목표).
+    /// 전에는 여기서 개행을 공백으로 눕혀 '한 줄' 을 강제했다(docs/design.md §8 비목표).
     /// 이제 전송 문자열은 <b>여러 줄을 유지</b>한다 — 줄마다 하나씩 보내는 것이 그 필드의 뜻이 됐다.
     /// 다만 CRLF 는 LF 로 통일한다: 파일에 둘이 섞이면 같은 명령이 diff 에서 달라 보인다.
     /// </summary>

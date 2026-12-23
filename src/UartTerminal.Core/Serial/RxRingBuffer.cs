@@ -1,7 +1,7 @@
 namespace UartTerminal.Core.Serial;
 
 /// <summary>
-/// 링버퍼에서 잘라낸 원시 수신 바이트 조각과 커서 메타데이터(README §5 "MCP용 링버퍼").
+/// 링버퍼에서 잘라낸 원시 수신 바이트 조각과 커서 메타데이터(docs/design.md §5 "MCP용 링버퍼").
 /// <see cref="Cursor"/>는 이번에 반환한 마지막 바이트 다음 위치(다음 호출에 그대로 넘기면 이어서 읽음).
 /// <see cref="Dropped"/>는 요청 커서와 실제 시작 사이에 링버퍼 용량 초과로 유실된 바이트 수.
 /// <see cref="End"/>는 현재까지 수신된 총 바이트(커서 &lt; End 이면 아직 읽지 않은 데이터가 남음).

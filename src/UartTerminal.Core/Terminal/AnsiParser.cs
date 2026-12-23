@@ -3,7 +3,7 @@ using System.Text;
 namespace UartTerminal.Core.Terminal;
 
 /// <summary>
-/// ANSI/VT 이스케이프 시퀀스 파서(상태 머신). README §4.1 지원 범위:
+/// ANSI/VT 이스케이프 시퀀스 파서(상태 머신). docs/design.md §4.1 지원 범위:
 ///  - 반영: SGR 컬러(16색+bright, bold/dim/italic/underline/reverse, reset), CR/LF/BS/HT
 ///  - esp_console(linenoise)용 예외: EL(ESC[K), 수평 커서 이동(CUF/CUB/CHA), DSR 커서 질의 응답
 ///  - 그 외(커서 절대이동 CUP, 스크롤 영역, alternate screen 등)는 "완전히 소비 후 무시"

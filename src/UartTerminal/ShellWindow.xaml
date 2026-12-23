@@ -155,7 +155,7 @@
                 <Separator/>
                 <MenuItem Header="{loc:Str Menu.ScrollEnd}" InputGestureText="Ctrl+End" Click="ScrollEnd_Click"/>
             </MenuItem>
-            <!-- 보드 제어: ESP32 devkit 의 DTR→IO0 / RTS→EN 자동 리셋 회로 (README §2.2) -->
+            <!-- 보드 제어: ESP32 devkit 의 DTR→IO0 / RTS→EN 자동 리셋 회로 (docs/design.md §2.2) -->
             <MenuItem Header="{loc:Str Menu.Board}">
                 <MenuItem Header="{loc:Str Menu.HardReset}" InputGestureText="Alt+R" Click="HardReset_Click"/>
                 <MenuItem Header="{loc:Str Menu.Bootloader}" InputGestureText="Alt+Shift+R" Click="Bootloader_Click"/>

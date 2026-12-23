@@ -3,7 +3,7 @@ namespace UartTerminal.Core.Terminal;
 /// <summary>
 /// UAX #11 East Asian Width 기반의 셀 폭 계산.
 /// 논리 라인 버퍼, soft-wrap, 커서 열 계산, 선택 영역이 모두 이 함수 하나만 참조한다.
-/// (README §4.1) Ambiguous 폭 문자는 한국어 환경 기준 Narrow(1)로 처리한다.
+/// (docs/design.md §4.1) Ambiguous 폭 문자는 한국어 환경 기준 Narrow(1)로 처리한다.
 /// </summary>
 public static class CharWidth
 {

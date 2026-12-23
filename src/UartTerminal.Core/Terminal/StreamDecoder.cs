@@ -6,7 +6,7 @@ namespace UartTerminal.Core.Terminal;
 /// 상태 유지 증분 디코더. 시리얼 수신은 임의 지점에서 청크가 끊기므로 멀티바이트 문자
 /// (UTF-8 한글 3바이트 등)가 read 경계에서 잘려 도착할 수 있다. <see cref="Decoder"/>는
 /// 잔여 바이트를 내부에 보존하므로, 청크마다 GetString을 호출할 때 생기는 문자 깨짐을 방지한다.
-/// (README §4.2 / R8) UTF-8은 ASCII-투명이고 연속 바이트에 ESC(0x1B)가 없어 "디코드 후 파싱"이 안전하다.
+/// (docs/design.md §4.2 / R8) UTF-8은 ASCII-투명이고 연속 바이트에 ESC(0x1B)가 없어 "디코드 후 파싱"이 안전하다.
 /// </summary>
 public sealed class StreamDecoder
 {

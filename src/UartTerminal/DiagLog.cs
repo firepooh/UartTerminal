@@ -3,7 +3,7 @@ using System.IO;
 namespace UartTerminal;
 
 /// <summary>
-/// 앱 자체 진단 로그(README §5). 시리얼 데이터 로그와 별개로 예외·포트 이벤트·재연결 시도를 기록해
+/// 앱 자체 진단 로그(docs/design.md §5). 시리얼 데이터 로그와 별개로 예외·포트 이벤트·재연결 시도를 기록해
 /// "가끔 수신이 멈춘다" 류 문제를 추적한다. %LOCALAPPDATA%\UartTerminal\diag.log, 크기 초과 시 1회 롤링.
 /// </summary>
 public static class DiagLog

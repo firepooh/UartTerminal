@@ -4,7 +4,7 @@ using UartTerminal.Core.Terminal;
 namespace UartTerminal;
 
 /// <summary>
-/// type-through 입력 키맵(README §6 Q1). 특수 키를 송신 바이트로 변환한다.
+/// type-through 입력 키맵(docs/design.md §6 Q1). 특수 키를 송신 바이트로 변환한다.
 /// 일반 문자(글자/숫자/한글 등)는 여기서 null 을 반환하고 TextInput 경로에서 처리한다.
 /// 화살표=ESC[A~D(linenoise 히스토리/커서), Backspace=0x7F, Enter=송신 개행 설정값(기본 CR).
 /// </summary>

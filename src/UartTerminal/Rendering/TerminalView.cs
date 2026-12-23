@@ -13,7 +13,7 @@ namespace UartTerminal.Rendering;
 public readonly record struct ScrollMetrics(int TotalLines, int TopLine, int ViewportRows, bool FollowTail);
 
 /// <summary>
-/// 커스텀 터미널 렌더러(README §4.1/§4.3). 논리 라인 버퍼를 현재 폭으로 soft-wrap 하고,
+/// 커스텀 터미널 렌더러(docs/design.md §4.1/§4.3). 논리 라인 버퍼를 현재 폭으로 soft-wrap 하고,
 /// 뷰포트에 보이는 행만 GlyphRun 으로 그린다(가상화). AdvanceWidths 를 셀폭×(1|2)로 강제해
 /// 전각/폴백 폰트에서도 열 정렬을 보장한다. 리사이즈 시 reflow 가 "렌더 폭 변경"만으로 해결된다.
 /// </summary>

@@ -123,7 +123,7 @@ public partial class UartDocumentView : UserControl
     private Window? OwnerWindow => Window.GetWindow(this);
 
     /// <summary>
-    /// 통신 속도 + '열 때 보드 리셋' 만 반영한 접속 파라미터. 나머지는 고정(README §2) —
+    /// 통신 속도 + '열 때 보드 리셋' 만 반영한 접속 파라미터. 나머지는 고정(docs/design.md §2) —
     /// 오픈 시 DTR/RTS deassert 는 ESP32 의 의도치 않은 리셋/부트모드 진입을 막는 안전장치(R2)다.
     /// 리셋을 <b>원할 때</b>만 오픈 직후 EN 펄스를 주도록 ResetOnOpen 으로 분리했다.
     /// 범위를 벗어난 값(손편집된 state.json 등)은 기본값으로 되돌린다.

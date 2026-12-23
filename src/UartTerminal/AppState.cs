@@ -6,7 +6,7 @@ using UartTerminal.Core.Terminal;
 namespace UartTerminal;
 
 /// <summary>
-/// 설정 다이얼로그와는 별개의 최소 지속 상태(README §6 Q3): 마지막 포트/창 위치·크기/폰트 크기.
+/// 설정 다이얼로그와는 별개의 최소 지속 상태(docs/design.md §6 Q3): 마지막 포트/창 위치·크기/폰트 크기.
 /// %APPDATA%\UartTerminal\state.json 에 원자적으로 저장.
 /// </summary>
 public sealed class AppState

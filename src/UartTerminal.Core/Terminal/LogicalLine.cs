@@ -13,7 +13,7 @@ public enum LineType : byte
 
 /// <summary>
 /// 개행으로 구분된 하나의 논리 라인. 화면 "행"이 아니라 논리 단위로 저장하며,
-/// 렌더 시점에 현재 폭으로 soft-wrap 된다(README §4.1). 마지막(열린) 라인은
+/// 렌더 시점에 현재 폭으로 soft-wrap 된다(docs/design.md §4.1). 마지막(열린) 라인은
 /// CR/BS/ESC[K 로 라인 내 편집이 가능해 esp_console(linenoise) REPL 을 지원한다.
 /// </summary>
 public sealed class LogicalLine

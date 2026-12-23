@@ -10,7 +10,7 @@ namespace UartTerminal.Core.Config;
 /// (전송 시 CR 부착 — 코드베이스 전역의 단일 개행 규약).
 ///
 /// <para><b>여러 줄</b>이면 위에서 아래로 한 줄씩 보내고 줄 사이에 <see cref="EffectiveDelayMs"/> 만큼 쉰다.
-/// 원래는 한 줄만 허용했는데(README §8 비목표), 명령 몇 개를 순서대로 넣는 일이 잦아 그 경계를 옮겼다.
+/// 원래는 한 줄만 허용했는데(docs/design.md §8 비목표), 명령 몇 개를 순서대로 넣는 일이 잦아 그 경계를 옮겼다.
 /// 다만 <b>지연은 명령당 하나</b>이고 조건 분기·응답 대기는 여전히 없다 —
 /// 그쪽이 필요하면 MCP(uart_send/uart_expect)가 담당한다.</para>
 /// </summary>
@@ -399,7 +399,7 @@ public sealed class CommandStore
             }
 
             // 전송 문자열은 개행을 <b>남긴다</b> — 줄마다 하나씩 보내는 것이 이 필드의 뜻이 됐다.
-            // 전에는 여기서 개행을 공백으로 바꿔 '한 줄' 을 강제했다(README §8).
+            // 전에는 여기서 개행을 공백으로 바꿔 '한 줄' 을 강제했다(docs/design.md §8).
             string text = MultiLine(c.Text);
             if (text.Length == 0) continue;
             if (text.Length > MaxTextLength) text = text[..MaxTextLength];

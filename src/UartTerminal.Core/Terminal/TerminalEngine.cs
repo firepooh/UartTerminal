@@ -5,7 +5,7 @@ namespace UartTerminal.Core.Terminal;
 /// <summary>
 /// 수신 바이트를 화면 상태로 바꾸는 파이프라인: 바이트 → 증분 디코더 → ANSI 파서 → 논리 라인 버퍼.
 /// <see cref="Receive"/>는 시리얼 워커 스레드에서 호출되며, 처리 구간 전체를 버퍼 락으로 감싸
-/// 렌더러(UI 스레드)에 일관된 스냅샷을 보장한다(README §4.2).
+/// 렌더러(UI 스레드)에 일관된 스냅샷을 보장한다(docs/design.md §4.2).
 /// </summary>
 public sealed class TerminalEngine
 {

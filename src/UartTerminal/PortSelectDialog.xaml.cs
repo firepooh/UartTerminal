@@ -10,7 +10,7 @@ namespace UartTerminal;
 /// <summary>
 /// 연결 다이얼로그. 저장된 세션(프로필) 목록과 감지된 포트 목록을 함께 보여준다.
 /// 세션을 고르면 폼(포트·속도)이 채워질 뿐이며 <b>확정 값은 항상 폼에서 읽는다</b> — 진실의 출처를 하나로 유지.
-/// 세션을 쓰지 않는 사용자를 위해 "포트만 골라 바로 연결" 경로는 항상 노출한다(README §2 철학).
+/// 세션을 쓰지 않는 사용자를 위해 "포트만 골라 바로 연결" 경로는 항상 노출한다(docs/design.md §2 철학).
 /// </summary>
 public partial class PortSelectDialog : Window
 {

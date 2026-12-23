@@ -4,7 +4,7 @@ using System.Threading.Channels;
 namespace UartTerminal.Core.Serial;
 
 /// <summary>
-/// System.IO.Ports 기반 시리얼 세션. README §4.2 / R1 방침:
+/// System.IO.Ports 기반 시리얼 세션. docs/design.md §4.2 / R1 방침:
 ///  - <see cref="SerialPort.DataReceived"/> 이벤트를 쓰지 않고 <c>BaseStream.ReadAsync</c> 전용 워커 루프 사용
 ///    (스레드풀 마샬링/Close 데드락/예외 삼킴 회피).
 ///  - USB 분리 시 발생하는 예외(ObjectDisposed/IOException/UnauthorizedAccess)를 "종료" 이벤트로 정규화해
@@ -68,7 +68,7 @@ public sealed class SerialPortSession : ISerialSession
     {
         // DTR/RTS 초기 상태를 오픈 전에 설정해 오픈 순간의 보드 리셋을 방지.
         _port.DtrEnable = Params.DtrEnable;
-        // RTS/CTS 흐름제어일 때 RtsEnable 접근은 InvalidOperationException(README R5) → 그 경우 건너뜀.
+        // RTS/CTS 흐름제어일 때 RtsEnable 접근은 InvalidOperationException(docs/design.md R5) → 그 경우 건너뜀.
         if (Params.Handshake is not (Handshake.RequestToSend or Handshake.RequestToSendXOnXOff))
         {
             try { _port.RtsEnable = Params.RtsEnable; } catch (InvalidOperationException) { }

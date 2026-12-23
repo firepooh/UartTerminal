@@ -6,7 +6,7 @@ namespace UartTerminal.Core.Serial;
 
 /// <summary>
 /// 사용 가능한 COM 포트 열거. <see cref="SerialPort.GetPortNames"/>는 이름만 주므로
-/// WMI(Win32_PnPEntity)로 friendly name 을 조회해 합친다(README §5). WMI 실패 시 이름만 반환.
+/// WMI(Win32_PnPEntity)로 friendly name 을 조회해 합친다(docs/design.md §5). WMI 실패 시 이름만 반환.
 /// </summary>
 public static partial class PortEnumerator
 {

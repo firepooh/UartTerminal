@@ -89,13 +89,13 @@ public sealed record PortActionResult
 }
 
 /// <summary>
-/// MCP 툴과 WPF 앱 사이의 스레드 안전 파사드(README 기능 3). 시리얼 세션·터미널 엔진·수신 링버퍼·접근제어
+/// MCP 툴과 WPF 앱 사이의 스레드 안전 파사드(docs/design.md 기능 3). 시리얼 세션·터미널 엔진·수신 링버퍼·접근제어
 /// 상태를 한곳에서 감싸, MCP 서버 스레드에서 호출되는 9개 툴이 안전하게 포트를 공유하도록 한다.
 ///  - TX 는 단일 큐(<see cref="ISerialSession.Enqueue"/>)로 직렬화되어 사용자 입력과 원자적으로 섞인다.
 ///  - AI 송신은 화면에 <c>[AI→]</c> 메타 라인으로 표시(수신 스트림과 구분).
 ///  - 접근제어: 비활성/읽기전용에서 TX·제어선 변경·포트 열기/닫기를 차단.
 ///  - 포트 열기/닫기(uart_open/uart_close)는 UI 스레드의 문서가 소유하므로 델리게이트로 위임한다.
-/// COM 포트는 한 프로세스만 열 수 있어 MCP 서버는 반드시 in-process 여야 한다(README §4.2).
+/// COM 포트는 한 프로세스만 열 수 있어 MCP 서버는 반드시 in-process 여야 한다(docs/design.md §4.2).
 /// </summary>
 public sealed class UartBridge
 {

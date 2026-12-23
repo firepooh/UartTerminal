@@ -7,7 +7,7 @@ namespace UartTerminal.Core.Config;
 
 /// <summary>
 /// 이름 붙인 접속 프로필. 저장하는 것은 <b>이름·포트·속도·열 때 리셋·개행 + (선택) 명령 그룹</b>이다.
-/// 8N1/흐름제어는 고정값이며(README §2), 오픈 시 DTR/RTS deassert 도 고정이다 —
+/// 8N1/흐름제어는 고정값이며(docs/design.md §2), 오픈 시 DTR/RTS deassert 도 고정이다 —
 /// 리셋은 '펄스를 줄지 말지'라는 의도이므로 <see cref="ResetOnOpen"/> 한 항목으로만 노출한다(§2.2).
 /// </summary>
 public sealed record SessionProfile

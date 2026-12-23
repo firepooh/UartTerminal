@@ -6,7 +6,7 @@ using ModelContextProtocol.Server;
 namespace UartTerminal.Mcp;
 
 /// <summary>
-/// AI(Claude Code)가 사용자와 같은 UART 포트를 공유해 읽고 쓰는 MCP 툴 9종(README 기능 3 / Phase B).
+/// AI(Claude Code)가 사용자와 같은 UART 포트를 공유해 읽고 쓰는 MCP 툴 9종(docs/design.md 기능 3 / Phase B).
 /// 실제 동작은 스레드 안전 <see cref="UartBridge"/>에 위임한다. 각 툴 메서드는 MCP 서버 스레드에서 호출된다.
 /// 반환 객체는 JSON(snake_case)으로 직렬화되어 AI 에게 전달된다.
 ///

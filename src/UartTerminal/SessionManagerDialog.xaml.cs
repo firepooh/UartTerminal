@@ -106,7 +106,7 @@ public partial class SessionManagerDialog : Window
     private static string NoNewline => Loc.S("Sess.NoNewline");
 
     // 콤보 항목: 표시 문자열 ↔ enum 값. (기본)은 null.
-    // 라벨은 콤보 폭에 맞춰 짧게 — 자세한 규칙은 ToolTip/README §2.1 에 있다.
+    // 라벨은 콤보 폭에 맞춰 짧게 — 자세한 규칙은 ToolTip/docs/design.md §2.1 에 있다.
     // static readonly 로 두면 시작 시 언어로 고정된다 → 매번 조회하는 프로퍼티.
     private static (string Text, ReceiveNewline? Value)[] RxItems => new (string, ReceiveNewline?)[]
     {

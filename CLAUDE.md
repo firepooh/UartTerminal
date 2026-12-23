@@ -1,6 +1,6 @@
 # UartTerminal — 작업 규칙
 
-배경과 설계 근거는 [README.md](README.md) 에 있다. 이 파일은 **매 수정마다 지켜야 하는 규칙**만 짧게 적는다.
+배경과 설계 근거는 [docs/design.md](docs/design.md) 에 있다. 이 파일은 **매 수정마다 지켜야 하는 규칙**만 짧게 적는다.
 규칙이 코드 주석에만 흩어져 있으면 수정할 때마다 조금씩 어긋난다 — 그래서 여기 모아 두고,
 지킬 수 있는 것은 `tests/UartTerminal.Tests/ConventionTests.cs` 가 기계적으로 검사한다.
 
@@ -14,7 +14,7 @@
 - **팔레트 브러시는 `{DynamicResource}`**, 폰트·스타일·지오메트리 키는 `{StaticResource}`.
 - **새 스타일은 화면이 아니라 `Themes/Controls.xaml` 에.** 라벨·머리글·안내문은 이미 있는
   시맨틱 스타일을 쓴다: `FieldLabel` · `TableHeaderText` · `HintText` · `CaptionText`.
-- **테마는 다크 하나뿐이다.** 라이트 팔레트를 되살리지 않는다(제거 이유는 README §2.4).
+- **테마는 다크 하나뿐이다.** 라이트 팔레트를 되살리지 않는다(제거 이유는 docs/design.md §2.4).
 - 표(ListBox + 머리글 Grid)는 열 폭이 **두 곳에 복제**돼 있다. 한쪽만 고치면 열이 어긋난다 —
   폭을 바꿀 때는 머리글 Grid 와 DataTemplate 을 함께 고친다.
 
